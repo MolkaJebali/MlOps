@@ -67,8 +67,11 @@ L'accuracy seule ne suffit donc pas à caractériser ce modèle.
 ```text
 Mlops/
 ├── Atelier1/
+│   ├── README.md
+│   ├── Atelier 1 - Installation de l'environment.pdf
 │   └── Rendu Atelier1 - Molka Jebali.docx
 ├── Atelier2/
+│   ├── README.md
 │   ├── diabetic_data.csv
 │   ├── IDS_mapping.csv
 │   ├── main.py
@@ -76,6 +79,7 @@ Mlops/
 │   ├── requirements.txt
 │   └── Rendu Atelier 2 — Molka Jebali.docx
 └── Atelier3/
+    ├── README.md
     ├── pipeline_prefect.py
     ├── deploiement_prefect.py
     ├── test_model_pipeline.py
