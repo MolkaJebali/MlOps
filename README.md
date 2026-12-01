@@ -19,7 +19,8 @@ Le travail suit une progression pratique :
 2. transformer un prototype d'analyse en modules réutilisables et en interface
    en ligne de commande ;
 3. commencer l'orchestration, les tests et la planification avec Prefect ;
-4. exposer le modèle entraîné au moyen d'une API REST FastAPI.
+4. exposer le modèle entraîné au moyen d'une API REST FastAPI ;
+5. suivre les entraînements, métriques et modèles avec MLflow.
 
 Il s'agit d'un **prototype pédagogique**, et non d'un outil de diagnostic ou
 d'aide à la décision médicale.
@@ -85,12 +86,16 @@ Mlops/
 │   ├── deploiement_prefect.py
 │   ├── test_model_pipeline.py
 │   └── Rendu Atelier 3 — Molka Jebali.docx
-└── Atelier4/
+├── Atelier4/
+│   ├── README.md
+│   ├── app.py
+│   ├── generer_exemples.py
+│   ├── Atelier 4 - Exposition des fonctions via FastApi.pdf
+│   └── Rendu Atelier 4 - Molka Jebali.docx
+└── Atelier5/
     ├── README.md
-    ├── app.py
-    ├── generer_exemples.py
-    ├── Atelier 4 - Exposition des fonctions via FastApi.pdf
-    └── Rendu Atelier 4 - Molka Jebali.docx
+    ├── Atelier 5 - Introduction à Mlflow.pdf
+    └── Rendu Atelier 5 - Molka Jebali.docx
 ```
 
 - **Atelier 1** documente la préparation initiale d'un environnement Python
@@ -102,6 +107,8 @@ Mlops/
   chemins entre les dossiers Atelier 3 et Atelier 4 reste à finaliser.
 - **Atelier 4** expose le modèle avec FastAPI et fournit un script de génération
   des colonnes et des exemples de requêtes.
+- **Atelier 5** ajoute le suivi des expériences et l’enregistrement des modèles
+  avec MLflow, orchestrés par Prefect.
 
 Les fichiers PDF fournis sont les énoncés des ateliers. Les rendus détaillent
 les étapes, les commandes et les observations associées.
@@ -158,20 +165,21 @@ n'est pas une donnée source et peut être recréé avec `--train` ou `--all`.
 
 L'Atelier 3 amorce l'utilisation de Prefect pour organiser les étapes
 d'installation, de contrôle du code, de test, d'entraînement et d'évaluation.
-Le script prévoit les flows `all`, `train`, `evaluate`, `code` et `api`. Le
-script de déploiement enregistre des exécutions planifiées auprès d'un serveur
-Prefect.
+Le script prévoit les flows `all`, `train`, `evaluate`, `code`, `api` et
+`mlflow`. Les flows `train` et `all` enregistrent aussi leurs runs dans MLflow ;
+le flow `mlflow` démarre l'interface web. Le script de déploiement enregistre
+des exécutions planifiées auprès d'un serveur Prefect.
 
 **Cette partie n'est pas encore intégrée de manière autonome à l'arborescence
 du dépôt.** Les scripts d'orchestration importent `main` et les fonctions du
 pipeline, qui résident dans `Atelier2`, tandis que les tâches de qualité et de
 test utilisent des chemins relatifs à `Atelier3`. En outre, le fichier
-`Atelier2/requirements.txt` déclare les dépendances de modélisation ainsi que
-FastAPI, Uvicorn et httpx pour l'Atelier 4. Prefect, pytest, Black, Flake8 et
-Bandit, nécessaires aux travaux de l'Atelier 3, n'y figurent pas. Le flow
-`api` lance Uvicorn depuis `Atelier3` alors que `app.py` se trouve dans
-`Atelier4`. Une procédure d'installation et d'intégration unifiée reste à
-établir avant de considérer ces flows reproductibles depuis un clone vierge.
+`Atelier2/requirements.txt` déclare les dépendances de modélisation, FastAPI,
+Uvicorn, httpx et MLflow. Prefect, pytest, Black, Flake8 et Bandit, nécessaires
+aux travaux de l'Atelier 3, n'y figurent pas. Le flow `api` lance Uvicorn
+depuis `Atelier3` alors que `app.py` se trouve dans `Atelier4`. L'intégration
+des chemins reste donc à finaliser avant de considérer tous les flows
+reproductibles depuis un clone vierge.
 
 ## Atelier 4 : API de prédiction FastAPI
 
@@ -187,6 +195,21 @@ exemple d'appel sont présentés dans [Atelier4/README.md](Atelier4/README.md).
 L'interface interactive FastAPI est accessible sur `/docs` lorsque le serveur
 est démarré. L'API est un prototype pédagogique et ne doit pas être utilisée
 pour une décision clinique.
+
+## Atelier 5 : suivi des expériences avec MLflow
+
+L'Atelier 5 configure un backend SQLite local (`Atelier2/mlflow.db`) et
+l'expérience `hba1c_prediction`. Après l'entraînement, les flows Prefect
+enregistrent les paramètres des deux étages CatBoost, les métriques du jeu de
+test, le modèle `hba1c_two_stage_catboost` et des artefacts de rapport.
+
+Depuis `Atelier2`, installer `requirements.txt` et Prefect, puis définir
+`PYTHONPATH` vers ce dossier avant de lancer
+`python ..\Atelier3\pipeline_prefect.py --flow train` (PowerShell) ou
+`python ../Atelier3/pipeline_prefect.py --flow train` (Linux/WSL). Dans un
+second terminal, le flow `mlflow` lance l’interface à
+`http://127.0.0.1:5000`. Les étapes complètes sont décrites dans
+[Atelier5/README.md](Atelier5/README.md).
 
 ## Limites et prochaines étapes
 

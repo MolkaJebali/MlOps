@@ -9,6 +9,7 @@ Lancement :
     python pipeline_prefect.py --flow evaluate
     python pipeline_prefect.py --flow code
     python pipeline_prefect.py --flow api
+    python pipeline_prefect.py --flow mlflow
 """
 
 import argparse
@@ -28,12 +29,19 @@ from main import (
     train_model,
 )
 
+# Suivi MLflow (Atelier 5) : importé directement de model_pipeline.py
+from model_pipeline import MLFLOW_TRACKING_URI, log_run_mlflow
+
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = "model.joblib"
 
 # Paramètres du serveur de l'API (Atelier 4)
 API_HOST = "0.0.0.0"  # nosec B104
 API_PORT = "8000"
+
+# Paramètres de l'interface MLflow (Atelier 5)
+MLFLOW_HOST = "0.0.0.0"  # nosec B104
+MLFLOW_PORT = "5000"
 
 # Seuls ces fichiers sont analysés (sinon qualité/sécurité scannent tout le venv)
 FICHIERS = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
@@ -102,6 +110,34 @@ def lancer_api():
     )
 
 
+# ----------------------- TASKS MLflow (Atelier 5) -----------------------
+@task(name="Suivi MLflow")
+def suivre_mlflow(model, X_train, X_test, y_test):
+    # enregistre paramètres, métriques, modèle et artefacts dans MLflow
+    return log_run_mlflow(model, X_train, X_test, y_test)
+
+
+@task(name="Lancer l'interface MLflow")
+def lancer_mlflow_ui():
+    # Comme lancer_api : le serveur tourne en continu jusqu'à Ctrl+C.
+    subprocess.run(  # nosec B603
+        [
+            sys.executable,
+            "-m",
+            "mlflow",
+            "ui",
+            "--backend-store-uri",
+            MLFLOW_TRACKING_URI,
+            "--host",
+            MLFLOW_HOST,
+            "--port",
+            MLFLOW_PORT,
+        ],
+        check=True,
+        cwd=BASE_DIR,
+    )
+
+
 # ----------------------- TASKS code (étape 4) -----------------------
 @task(name="Formatage du code (black)")
 def formater_code():
@@ -141,6 +177,7 @@ def flow_train():
     X_train, X_test, y_train, y_test = preparer_donnees()
     model = entrainer_modele(X_train, y_train)
     sauvegarder_modele(model)  # nécessaire pour que le flow evaluate puisse le recharger
+    suivre_mlflow(model, X_train, X_test, y_test)  # Atelier 5
 
 
 @flow(name="evaluate")
@@ -156,6 +193,11 @@ def flow_api():
     lancer_api()  # démarre l'API ; non inclus dans flow_all car il ne se termine pas
 
 
+@flow(name="mlflow")
+def flow_mlflow():
+    lancer_mlflow_ui()  # démarre l'interface MLflow ; non inclus dans flow_all (continu)
+
+
 @flow(name="all")
 def flow_all():
     installer_dependances()
@@ -164,6 +206,7 @@ def flow_all():
     model = entrainer_modele(X_train, y_train)
     sauvegarder_modele(model)
     evaluer_modele(model, X_test, y_test)
+    suivre_mlflow(model, X_train, X_test, y_test)  # Atelier 5
 
 
 FLOWS = {
@@ -173,6 +216,7 @@ FLOWS = {
     "evaluate": flow_evaluate,
     "code": flow_code,
     "api": flow_api,
+    "mlflow": flow_mlflow,
 }
 
 # ----------------------------- SCRIPT (2.3) -----------------------------

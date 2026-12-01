@@ -12,7 +12,9 @@ notebook « A1Cresult - Molka Jebali » :
     - train_model()    : entraîner le modèle final (Lab 2, section 21) ;
     - evaluate_model() : évaluer les performances sur le jeu de test (Lab 3) ;
     - save_model()     : sauvegarder le modèle entraîné avec joblib ;
-    - load_model()     : charger un modèle sauvegardé.
+    - load_model()     : charger un modèle sauvegardé ;
+    - configure_mlflow() / log_run_mlflow() : suivi des exécutions avec MLflow
+      (Atelier 5).
 
 Le modèle final retenu dans le notebook est le « Deux étages CatBoost » :
     étage 1 : l'examen HbA1c est-il réalisé ou non ?
@@ -24,8 +26,11 @@ CatBoost par étage, etc.) sont repris à l'identique du notebook.
 
 import os
 import re
+from pathlib import Path
 
 import joblib
+import mlflow
+import mlflow.sklearn
 import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier
@@ -44,6 +49,12 @@ from sklearn.preprocessing import (LabelEncoder, OrdinalEncoder,
 # Constantes (reprises du notebook)
 # --------------------------------------------------------------------------
 DEFAULT_CSV = "diabetic_data.csv"
+BASE_DIR = Path(__file__).resolve().parent
+
+# Suivi MLflow (Atelier 5) : backend SQLite, identique pour le code et pour l'UI
+MLFLOW_TRACKING_URI = f"sqlite:///{BASE_DIR / 'mlflow.db'}"
+MLFLOW_EXPERIMENT = "hba1c_prediction"
+MLFLOW_MODEL_NAME = "hba1c_two_stage_catboost"
 RANDOM_STATE = 42
 CLASSES = ["Anormal", "None", "Norm"]
 
@@ -449,3 +460,72 @@ def load_model(path="model.joblib"):
     if not os.path.isfile(path):
         raise FileNotFoundError(f"Modèle introuvable : {path}")
     return joblib.load(path)
+
+
+# --------------------------------------------------------------------------
+# 6) Suivi des exécutions avec MLflow (Atelier 5)
+# --------------------------------------------------------------------------
+def configure_mlflow(tracking_uri=MLFLOW_TRACKING_URI, experiment=MLFLOW_EXPERIMENT):
+    """Configure MLflow : emplacement du stockage et nom de l'expérience.
+
+    Args:
+        tracking_uri (str): URI du backend (SQLite par défaut).
+        experiment (str): nom de l'expérience (créée si elle n'existe pas).
+    """
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment(experiment)
+
+
+def _nom_metrique(nom):
+    """Rend un nom de métrique accepté par MLflow (pas de parenthèses ni d'accents)."""
+    return re.sub(r"[^0-9a-zA-Z_]+", "_", nom).strip("_").lower()
+
+
+def log_run_mlflow(model, X_train, X_test, y_test, run_name="train_two_stage_catboost"):
+    """Enregistre une exécution dans MLflow : paramètres, métriques, modèle, artefacts.
+
+    Args:
+        model: modèle entraîné (``TwoStageClassifier``).
+        X_train (pd.DataFrame): variables d'entraînement (pour la taille du jeu).
+        X_test (pd.DataFrame): variables de test.
+        y_test (pd.Series): cible réelle de test.
+        run_name (str): nom affiché de l'exécution dans l'interface.
+
+    Returns:
+        dict: métriques calculées sur le jeu de test.
+    """
+    configure_mlflow()
+    with mlflow.start_run(run_name=run_name):
+        # --- hyperparamètres (log_param) : ceux des deux étages CatBoost
+        mlflow.log_param("random_state", RANDOM_STATE)
+        mlflow.log_param("n_train", len(X_train))
+        mlflow.log_param("n_test", len(X_test))
+        mlflow.log_param("n_features", X_train.shape[1])
+        for etage, nom in ((model.stage1, "stage1"), (model.stage2, "stage2")):
+            mlflow.log_param(f"{nom}_iterations", etage.iterations)
+            mlflow.log_param(f"{nom}_depth", etage.depth)
+            mlflow.log_param(f"{nom}_learning_rate", etage.learning_rate)
+
+        # --- métriques (log_metric) sur le jeu de test
+        metriques = evaluate_model(model, X_test, y_test, verbose=False)
+        for nom, valeur in metriques.items():
+            mlflow.log_metric(_nom_metrique(nom), float(valeur))
+
+        # --- modèle (log_model) : enregistré aussi dans le Model Registry
+        # cloudpickle : le modèle contient des classes personnalisées (skops les refuse)
+        mlflow.sklearn.log_model(
+            model,
+            name="model",
+            registered_model_name=MLFLOW_MODEL_NAME,
+            serialization_format=mlflow.sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
+        )
+
+        # --- artefacts (log_artifact) : colonnes attendues et rapport de classification
+        columns_path = BASE_DIR / "columns.json"
+        if columns_path.exists():
+            mlflow.log_artifact(str(columns_path))
+        rapport = classification_report(
+            y_test, model.predict(X_test), labels=CLASSES, zero_division=0, digits=3
+        )
+        mlflow.log_text(rapport, "classification_report.txt")
+    return metriques
