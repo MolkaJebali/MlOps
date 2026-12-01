@@ -8,10 +8,13 @@ Lancement :
     python pipeline_prefect.py --flow train
     python pipeline_prefect.py --flow evaluate
     python pipeline_prefect.py --flow code
+    python pipeline_prefect.py --flow api
 """
+
 import argparse
-import subprocess
+import subprocess  # nosec B404
 import sys
+from pathlib import Path
 
 from prefect import flow, task
 
@@ -25,16 +28,21 @@ from main import (
     train_model,
 )
 
+BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = "model.joblib"
 
+# Paramètres du serveur de l'API (Atelier 4)
+API_HOST = "0.0.0.0"  # nosec B104
+API_PORT = "8000"
+
 # Seuls ces fichiers sont analysés (sinon qualité/sécurité scannent tout le venv)
-FICHIERS = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+FICHIERS = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
 
 
 def run(cmd, tolerant=False):
     """Exécute une commande ; lève une erreur si elle échoue (sauf tolerant)."""
     print(f"$ {' '.join(cmd)}")
-    res = subprocess.run(cmd, capture_output=True, text=True)
+    res = subprocess.run(cmd, capture_output=True, text=True)  # nosec B603
     print(res.stdout)
     if res.stderr:
         print(res.stderr)
@@ -71,6 +79,27 @@ def charger_modele(path=MODEL_PATH):
 @task(name="Évaluer le modèle")
 def evaluer_modele(model, X_test, y_test):
     return evaluate_model(model, X_test, y_test)
+
+
+# ----------------------- TASK API (Atelier 4) -----------------------
+@task(name="Lancer l'API FastAPI")
+def lancer_api():
+    # run() n'est pas utilisé ici : il attend la fin de la commande, alors que
+    # le serveur Uvicorn tourne en continu jusqu'à Ctrl+C.
+    subprocess.run(  # nosec B603
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--host",
+            API_HOST,
+            "--port",
+            API_PORT,
+        ],
+        check=True,
+        cwd=BASE_DIR,
+    )
 
 
 # ----------------------- TASKS code (étape 4) -----------------------
@@ -122,6 +151,11 @@ def flow_evaluate():
     evaluer_modele(model, X_test, y_test)
 
 
+@flow(name="api")
+def flow_api():
+    lancer_api()  # démarre l'API ; non inclus dans flow_all car il ne se termine pas
+
+
 @flow(name="all")
 def flow_all():
     installer_dependances()
@@ -138,6 +172,7 @@ FLOWS = {
     "entrainement": flow_train,  # alias : l'énoncé utilise les deux noms
     "evaluate": flow_evaluate,
     "code": flow_code,
+    "api": flow_api,
 }
 
 # ----------------------------- SCRIPT (2.3) -----------------------------
