@@ -18,7 +18,8 @@ Le travail suit une progression pratique :
 1. préparer un environnement Python isolé ;
 2. transformer un prototype d'analyse en modules réutilisables et en interface
    en ligne de commande ;
-3. commencer l'orchestration, les tests et la planification avec Prefect.
+3. commencer l'orchestration, les tests et la planification avec Prefect ;
+4. exposer le modèle entraîné au moyen d'une API REST FastAPI.
 
 Il s'agit d'un **prototype pédagogique**, et non d'un outil de diagnostic ou
 d'aide à la décision médicale.
@@ -78,12 +79,18 @@ Mlops/
 │   ├── model_pipeline.py
 │   ├── requirements.txt
 │   └── Rendu Atelier 2 — Molka Jebali.docx
-└── Atelier3/
+├── Atelier3/
+│   ├── README.md
+│   ├── pipeline_prefect.py
+│   ├── deploiement_prefect.py
+│   ├── test_model_pipeline.py
+│   └── Rendu Atelier 3 — Molka Jebali.docx
+└── Atelier4/
     ├── README.md
-    ├── pipeline_prefect.py
-    ├── deploiement_prefect.py
-    ├── test_model_pipeline.py
-    └── Rendu Atelier 3 — Molka Jebali.docx
+    ├── app.py
+    ├── generer_exemples.py
+    ├── Atelier 4 - Exposition des fonctions via FastApi.pdf
+    └── Rendu Atelier 4 - Molka Jebali.docx
 ```
 
 - **Atelier 1** documente la préparation initiale d'un environnement Python
@@ -91,7 +98,10 @@ Mlops/
 - **Atelier 2** contient le pipeline de données et de modélisation, son
   interface CLI, le jeu de données et les dépendances de base.
 - **Atelier 3** contient une première orchestration Prefect, un script de
-  déploiement et des tests.
+  déploiement et des tests. Son flow `api` est déclaré, mais l'intégration des
+  chemins entre les dossiers Atelier 3 et Atelier 4 reste à finaliser.
+- **Atelier 4** expose le modèle avec FastAPI et fournit un script de génération
+  des colonnes et des exemples de requêtes.
 
 Les fichiers PDF fournis sont les énoncés des ateliers. Les rendus détaillent
 les étapes, les commandes et les observations associées.
@@ -148,19 +158,35 @@ n'est pas une donnée source et peut être recréé avec `--train` ou `--all`.
 
 L'Atelier 3 amorce l'utilisation de Prefect pour organiser les étapes
 d'installation, de contrôle du code, de test, d'entraînement et d'évaluation.
-Le script prévoit les flows `all`, `train`, `evaluate` et `code`. Le script de
-déploiement enregistre des exécutions planifiées auprès d'un serveur Prefect.
+Le script prévoit les flows `all`, `train`, `evaluate`, `code` et `api`. Le
+script de déploiement enregistre des exécutions planifiées auprès d'un serveur
+Prefect.
 
 **Cette partie n'est pas encore intégrée de manière autonome à l'arborescence
 du dépôt.** Les scripts d'orchestration importent `main` et les fonctions du
 pipeline, qui résident dans `Atelier2`, tandis que les tâches de qualité et de
 test utilisent des chemins relatifs à `Atelier3`. En outre, le fichier
-`Atelier2/requirements.txt` ne déclare que les dépendances de modélisation ;
-Prefect, pytest, Black, Flake8 et Bandit sont nécessaires aux travaux de
-l'Atelier 3, mais ne figurent pas dans ce fichier. Les instructions et rendus
-d'atelier décrivent l'environnement utilisé pendant les exercices ; une
-procédure d'installation unifiée reste à établir avant de considérer ces flows
-reproductibles depuis un clone vierge.
+`Atelier2/requirements.txt` déclare les dépendances de modélisation ainsi que
+FastAPI, Uvicorn et httpx pour l'Atelier 4. Prefect, pytest, Black, Flake8 et
+Bandit, nécessaires aux travaux de l'Atelier 3, n'y figurent pas. Le flow
+`api` lance Uvicorn depuis `Atelier3` alors que `app.py` se trouve dans
+`Atelier4`. Une procédure d'installation et d'intégration unifiée reste à
+établir avant de considérer ces flows reproductibles depuis un clone vierge.
+
+## Atelier 4 : API de prédiction FastAPI
+
+L'Atelier 4 ajoute `POST /predict`, qui reçoit les caractéristiques d'une
+observation et renvoie la classe HbA1c prédite. Le modèle et les colonnes
+attendues sont générés localement : le modèle est entraîné depuis `Atelier2`
+puis enregistré dans `Atelier4/model.joblib`, et
+`Atelier4/generer_exemples.py` prépare `columns.json` ainsi que des requêtes
+JSON d'exemple.
+
+Les étapes détaillées, les commandes PowerShell et Linux/WSL ainsi qu'un
+exemple d'appel sont présentés dans [Atelier4/README.md](Atelier4/README.md).
+L'interface interactive FastAPI est accessible sur `/docs` lorsque le serveur
+est démarré. L'API est un prototype pédagogique et ne doit pas être utilisée
+pour une décision clinique.
 
 ## Limites et prochaines étapes
 

@@ -10,7 +10,7 @@ configurations de déploiement.
 
 | Fichier | Description |
 |---|---|
-| `pipeline_prefect.py` | Définit des tâches et les flows `code`, `train`, `evaluate` et `all`. |
+| `pipeline_prefect.py` | Définit les flows `code`, `train`, `evaluate`, `all` et `api`. |
 | `deploiement_prefect.py` | Déclare les déploiements Prefect et leurs planifications. |
 | `test_model_pipeline.py` | Regroupe des tests unitaires, fonctionnels et de robustesse, ainsi que des contrôles Flake8 et Bandit. |
 | `Atelier 3 - Prefect.pdf` | Énoncé de l’atelier. |
@@ -22,7 +22,8 @@ Les tâches Prefect délèguent la préparation des données, l’entraînement,
 l’enregistrement et l’évaluation aux fonctions développées à l’Atelier 2. Le
 flow `code` prévoit le formatage Black, l’analyse Flake8, le contrôle Bandit et
 les tests pytest. Le flow `all` est conçu pour enchaîner les contrôles et les
-étapes de modélisation.
+étapes de modélisation. Un flow `api` est également déclaré pour lancer
+l’application FastAPI de l’Atelier 4.
 
 Le script de déploiement utilise un serveur Prefect et des horaires cron. Les
 horaires et leur fuseau doivent être vérifiés avant toute exécution planifiée.
@@ -38,7 +39,10 @@ approprié pour reproduire les exercices.
 modules `main.py` et `model_pipeline.py` de l’Atelier 2, alors que les tâches et
 les tests les importent. Les chemins relatifs et la configuration des
 dépendances doivent être unifiés avant que les flows et les tests puissent
-être exécutés de manière fiable depuis un clone vierge.
+être exécutés de manière fiable depuis un clone vierge. En particulier,
+`pipeline_prefect.py` se trouve dans `Atelier3`, tandis que `app.py` se trouve
+dans `Atelier4` ; le flow `api` nécessite donc encore une intégration des
+chemins avant de pouvoir être lancé directement depuis Prefect.
 
 ## Portée
 
