@@ -1,0 +1,19 @@
+# Fichiers inutiles dans le contexte de build de l'interface Streamlit
+venv/
+.venv/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+mlruns/
+mlflow.db
+*.log
+*.csv
+*.ipynb
+main.py
+pipeline_prefect.py
+deploiement_prefect.py
+test_*.py
+*.bak
+*.docx
+*.pdf

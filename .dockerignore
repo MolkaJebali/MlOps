@@ -1,0 +1,11 @@
+**/__pycache__
+**/*.py[cod]
+**/.venv
+**/venv
+**/.git
+**/*.csv
+**/*.pdf
+**/*.docx
+**/mlruns
+**/mlflow.db
+**/*.log

@@ -20,7 +20,8 @@ Le travail suit une progression pratique :
    en ligne de commande ;
 3. commencer l'orchestration, les tests et la planification avec Prefect ;
 4. exposer le modèle entraîné au moyen d'une API REST FastAPI ;
-5. suivre les entraînements, métriques et modèles avec MLflow.
+5. suivre les entraînements, métriques et modèles avec MLflow ;
+6. conteneuriser l'API et les services associés avec Docker.
 
 Il s'agit d'un **prototype pédagogique**, et non d'un outil de diagnostic ou
 d'aide à la décision médicale.
@@ -68,6 +69,7 @@ L'accuracy seule ne suffit donc pas à caractériser ce modèle.
 
 ```text
 Mlops/
+├── .dockerignore
 ├── Atelier1/
 │   ├── README.md
 │   ├── Atelier 1 - Installation de l'environment.pdf
@@ -92,10 +94,22 @@ Mlops/
 │   ├── generer_exemples.py
 │   ├── Atelier 4 - Exposition des fonctions via FastApi.pdf
 │   └── Rendu Atelier 4 - Molka Jebali.docx
-└── Atelier5/
+├── Atelier5/
+│   ├── README.md
+│   ├── Atelier 5 - Introduction à Mlflow.pdf
+│   └── Rendu Atelier 5 - Molka Jebali.docx
+└── Atelier6/
     ├── README.md
-    ├── Atelier 5 - Introduction à Mlflow.pdf
-    └── Rendu Atelier 5 - Molka Jebali.docx
+    ├── Dockerfile
+    ├── Dockerfile.mlflow
+    ├── Dockerfile.ui
+    ├── .dockerignore
+    ├── app_ui.py
+    ├── requirements-docker.txt
+    ├── requirements-ui.txt
+    ├── examples/
+    ├── Atelier 6 - Conteneurisation avec Docker.pdf
+    └── Rendu Atelier 6 - Molka Jebali.docx
 ```
 
 - **Atelier 1** documente la préparation initiale d'un environnement Python
@@ -109,6 +123,9 @@ Mlops/
   des colonnes et des exemples de requêtes.
 - **Atelier 5** ajoute le suivi des expériences et l’enregistrement des modèles
   avec MLflow, orchestrés par Prefect.
+- **Atelier 6** ajoute des images Docker pour l’API FastAPI, le serveur MLflow
+  et l’interface Streamlit. Le flow Prefect `cd` automatise leur construction,
+  leur publication et le lancement des conteneurs.
 
 Les fichiers PDF fournis sont les énoncés des ateliers. Les rendus détaillent
 les étapes, les commandes et les observations associées.
@@ -165,9 +182,10 @@ n'est pas une donnée source et peut être recréé avec `--train` ou `--all`.
 
 L'Atelier 3 amorce l'utilisation de Prefect pour organiser les étapes
 d'installation, de contrôle du code, de test, d'entraînement et d'évaluation.
-Le script prévoit les flows `all`, `train`, `evaluate`, `code`, `api` et
-`mlflow`. Les flows `train` et `all` enregistrent aussi leurs runs dans MLflow ;
-le flow `mlflow` démarre l'interface web. Le script de déploiement enregistre
+Le script prévoit les flows `all`, `train`, `evaluate`, `code`, `api`, `mlflow`
+et `cd`. Les flows `train` et `all` enregistrent aussi leurs runs dans MLflow ;
+le flow `mlflow` démarre l'interface web et `cd` orchestre la conteneurisation.
+Le script de déploiement enregistre
 des exécutions planifiées auprès d'un serveur Prefect.
 
 **Cette partie n'est pas encore intégrée de manière autonome à l'arborescence
@@ -210,6 +228,16 @@ Depuis `Atelier2`, installer `requirements.txt` et Prefect, puis définir
 second terminal, le flow `mlflow` lance l’interface à
 `http://127.0.0.1:5000`. Les étapes complètes sont décrites dans
 [Atelier5/README.md](Atelier5/README.md).
+
+## Atelier 6 : conteneurisation avec Docker
+
+L'Atelier 6 fournit une image FastAPI, une image MLflow avec stockage persistant
+et une interface Streamlit facultative. Avant de construire l'image API, il
+faut générer `Atelier4/model.joblib` et `Atelier4/columns.json` ; ces artefacts
+ne sont pas versionnés. Le flow `cd` de Prefect construit et publie les images,
+puis lance les conteneurs. Les étapes de préparation, de test local, de
+publication Docker Hub et les limites sont décrites dans
+[Atelier6/README.md](Atelier6/README.md).
 
 ## Limites et prochaines étapes
 

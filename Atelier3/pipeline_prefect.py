@@ -10,9 +10,11 @@ Lancement :
     python pipeline_prefect.py --flow code
     python pipeline_prefect.py --flow api
     python pipeline_prefect.py --flow mlflow
+    python pipeline_prefect.py --flow cd
 """
 
 import argparse
+import os
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
@@ -33,6 +35,7 @@ from main import (
 from model_pipeline import MLFLOW_TRACKING_URI, log_run_mlflow
 
 BASE_DIR = Path(__file__).resolve().parent
+REPO_DIR = BASE_DIR.parent
 MODEL_PATH = "model.joblib"
 
 # Paramètres du serveur de l'API (Atelier 4)
@@ -47,10 +50,10 @@ MLFLOW_PORT = "5000"
 FICHIERS = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
 
 
-def run(cmd, tolerant=False):
+def run(cmd, tolerant=False, cwd=None):
     """Exécute une commande ; lève une erreur si elle échoue (sauf tolerant)."""
     print(f"$ {' '.join(cmd)}")
-    res = subprocess.run(cmd, capture_output=True, text=True)  # nosec B603
+    res = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)  # nosec B603
     print(res.stdout)
     if res.stderr:
         print(res.stderr)
@@ -138,6 +141,48 @@ def lancer_mlflow_ui():
     )
 
 
+# ----------------------- TASKS Docker (Atelier 6) -----------------------
+@task(name="Construire l'image Docker", task_run_name="Construire {image}")
+def construire_image(
+    image="molka_jebali_4das_i9_mlops",
+    dockerfile="Dockerfile",
+    contexte=".",
+):
+    run(["docker", "build", "-f", dockerfile, "-t", image, contexte], cwd=REPO_DIR)
+
+
+@task(name="Pousser l'image sur Docker Hub", task_run_name="Pousser {image}")
+def pousser_image(image="molka_jebali_4das_i9_mlops"):
+    user = os.environ.get("DOCKERHUB_USER")
+    if not user:
+        raise RuntimeError("Définir DOCKERHUB_USER (nom d'utilisateur Docker Hub)")
+    cible = f"{user}/{image}:latest"
+    run(["docker", "tag", image, cible])
+    run(["docker", "push", cible])
+
+
+@task(name="Lancer le conteneur Docker", task_run_name="Lancer {nom}")
+def lancer_conteneur(
+    image="molka_jebali_4das_i9_mlops",
+    nom="api_hba1c",
+    ports="8000:8000",
+    volume=None,
+    env=None,
+):
+    run(["docker", "rm", "-f", nom], tolerant=True)
+    cmd = ["docker", "run", "-d", "--name", nom, "--network", "mlops_net", "-p", ports]
+    if volume:
+        cmd += ["-v", volume]
+    if env:
+        cmd += ["-e", env]
+    run(cmd + [image])
+
+
+@task(name="Créer le réseau Docker")
+def creer_reseau(nom="mlops_net"):
+    run(["docker", "network", "create", nom], tolerant=True)
+
+
 # ----------------------- TASKS code (étape 4) -----------------------
 @task(name="Formatage du code (black)")
 def formater_code():
@@ -198,6 +243,38 @@ def flow_mlflow():
     lancer_mlflow_ui()  # démarre l'interface MLflow ; non inclus dans flow_all (continu)
 
 
+@flow(name="cd")
+def flow_cd():
+    construire_image("molka_jebali_4das_i9_mlops", "Atelier6/Dockerfile")
+    construire_image(
+        "molka_jebali_4das_i9_mlops_mlflow",
+        "Atelier6/Dockerfile.mlflow",
+        "Atelier6",
+    )
+    construire_image(
+        "molka_jebali_4das_i9_mlops_ui",
+        "Atelier6/Dockerfile.ui",
+        "Atelier6",
+    )
+    pousser_image("molka_jebali_4das_i9_mlops")
+    pousser_image("molka_jebali_4das_i9_mlops_mlflow")
+    pousser_image("molka_jebali_4das_i9_mlops_ui")
+    creer_reseau()
+    lancer_conteneur("molka_jebali_4das_i9_mlops", "api_hba1c", "8000:8000")
+    lancer_conteneur(
+        "molka_jebali_4das_i9_mlops_mlflow",
+        "mlflow_server",
+        "5000:5000",
+        volume="mlflow_data:/mlflow",
+    )
+    lancer_conteneur(
+        "molka_jebali_4das_i9_mlops_ui",
+        "interface_web",
+        "8501:8501",
+        env="API_URL=http://api_hba1c:8000/predict",
+    )
+
+
 @flow(name="all")
 def flow_all():
     installer_dependances()
@@ -217,6 +294,7 @@ FLOWS = {
     "code": flow_code,
     "api": flow_api,
     "mlflow": flow_mlflow,
+    "cd": flow_cd,
 }
 
 # ----------------------------- SCRIPT (2.3) -----------------------------
