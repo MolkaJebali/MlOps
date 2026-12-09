@@ -29,8 +29,6 @@ import re
 from pathlib import Path
 
 import joblib
-import mlflow
-import mlflow.sklearn
 import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier
@@ -51,8 +49,11 @@ from sklearn.preprocessing import (LabelEncoder, OrdinalEncoder,
 DEFAULT_CSV = "diabetic_data.csv"
 BASE_DIR = Path(__file__).resolve().parent
 
-# Suivi MLflow (Atelier 5) : backend SQLite, identique pour le code et pour l'UI
-MLFLOW_TRACKING_URI = f"sqlite:///{BASE_DIR / 'mlflow.db'}"
+# Suivi MLflow (Atelier 5) : backend SQLite par défaut, identique pour le code et l'UI
+MLFLOW_DB_URI = f"sqlite:///{BASE_DIR / 'mlflow.db'}"
+# Atelier 6 : la variable d'environnement MLFLOW_TRACKING_URI permet d'envoyer les
+# runs vers le serveur MLflow du conteneur (ex. http://127.0.0.1:5000)
+MLFLOW_TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI", MLFLOW_DB_URI)
 MLFLOW_EXPERIMENT = "hba1c_prediction"
 MLFLOW_MODEL_NAME = "hba1c_two_stage_catboost"
 RANDOM_STATE = 42
@@ -472,6 +473,8 @@ def configure_mlflow(tracking_uri=MLFLOW_TRACKING_URI, experiment=MLFLOW_EXPERIM
         tracking_uri (str): URI du backend (SQLite par défaut).
         experiment (str): nom de l'expérience (créée si elle n'existe pas).
     """
+    import mlflow  # import local : l'image Docker de l'API n'a pas besoin de MLflow
+
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment)
 
@@ -494,6 +497,9 @@ def log_run_mlflow(model, X_train, X_test, y_test, run_name="train_two_stage_cat
     Returns:
         dict: métriques calculées sur le jeu de test.
     """
+    import mlflow
+    import mlflow.sklearn
+
     configure_mlflow()
     with mlflow.start_run(run_name=run_name):
         # --- hyperparamètres (log_param) : ceux des deux étages CatBoost

@@ -11,10 +11,10 @@ La cible étudiée est la catégorie du résultat HbA1c (`A1Cresult`).
 | Fichier | Description |
 |---|---|
 | `main.py` | Interface CLI permettant de préparer les données, d’entraîner le modèle et de l’évaluer. |
-| `model_pipeline.py` | Prétraitement, entraînement, évaluation, persistance du modèle et suivi des runs avec MLflow. |
+| `model_pipeline.py` | Fonctions de prétraitement, d’entraînement, d’évaluation et de sauvegarde/chargement du modèle. |
 | `diabetic_data.csv` | Jeu de données utilisé par défaut par le pipeline. |
 | `IDS_mapping.csv` | Fichier de référence fourni avec les données. |
-| `requirements.txt` | Dépendances Python des ateliers 2, 4 et 5 ; les versions ne sont pas verrouillées. |
+| `requirements.txt` | Dépendances Python de modélisation, FastAPI, Uvicorn, httpx et MLflow ; les versions ne sont pas verrouillées. |
 | `Atelier 2 - Modularistaion du Code(1).pdf` | Énoncé de l’atelier. |
 | `Rendu Atelier 2 — Molka Jebali.docx` | Compte rendu, résultats et décisions méthodologiques. |
 
@@ -64,15 +64,6 @@ python main.py --all
 L’option `--evaluate` recharge par défaut `model.joblib` ; exécuter d’abord
 `--train` ou `--all` si ce fichier n’existe pas. Les chemins des données et du
 modèle peuvent être indiqués avec `--data` et `--model-path`.
-
-## Suivi MLflow
-
-L’Atelier 5 ajoute `configure_mlflow()` et `log_run_mlflow()` dans
-`model_pipeline.py`. Le suivi est déclenché par les flows Prefect de l’Atelier
-3 ; il n’est pas appelé par les commandes CLI de `main.py`. La configuration
-utilise un backend SQLite local et l’expérience `hba1c_prediction`. Voir
-[Atelier5/README.md](../Atelier5/README.md) pour l’installation et les
-commandes Prefect/MLflow.
 
 ## État et limites
 
