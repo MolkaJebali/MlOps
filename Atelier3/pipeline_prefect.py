@@ -32,7 +32,7 @@ from main import (
 )
 
 # Suivi MLflow (Atelier 5) : importé directement de model_pipeline.py
-from model_pipeline import MLFLOW_TRACKING_URI, log_run_mlflow
+from model_pipeline import MLFLOW_DB_URI, log_run_mlflow
 
 BASE_DIR = Path(__file__).resolve().parent
 REPO_DIR = BASE_DIR.parent
@@ -45,6 +45,19 @@ API_PORT = "8000"
 # Paramètres de l'interface MLflow (Atelier 5)
 MLFLOW_HOST = "0.0.0.0"  # nosec B104
 MLFLOW_PORT = "5000"
+
+# Paramètres Docker (Atelier 6) : image nommée prénom_nom_classe_mlops
+DOCKER_IMAGE = "molka_jebali_4das_i9_mlops"
+DOCKER_TAG = "latest"
+DOCKER_CONTAINER = "api_hba1c"
+# Image MLflow (partie « Excellence ») : serveur de suivi qui stocke métriques et modèles
+DOCKER_IMAGE_MLFLOW = f"{DOCKER_IMAGE}_mlflow"
+DOCKER_CONTAINER_MLFLOW = "mlflow_server"
+# Interface web (partie « Excellence ») : appelle l'API via le réseau Docker
+DOCKER_IMAGE_UI = f"{DOCKER_IMAGE}_ui"
+DOCKER_CONTAINER_UI = "interface_web"
+DOCKER_RESEAU = "mlops_net"
+UI_PORT = "8501"
 
 # Seuls ces fichiers sont analysés (sinon qualité/sécurité scannent tout le venv)
 FICHIERS = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
@@ -130,7 +143,7 @@ def lancer_mlflow_ui():
             "mlflow",
             "ui",
             "--backend-store-uri",
-            MLFLOW_TRACKING_URI,
+            MLFLOW_DB_URI,
             "--host",
             MLFLOW_HOST,
             "--port",
@@ -143,34 +156,28 @@ def lancer_mlflow_ui():
 
 # ----------------------- TASKS Docker (Atelier 6) -----------------------
 @task(name="Construire l'image Docker", task_run_name="Construire {image}")
-def construire_image(
-    image="molka_jebali_4das_i9_mlops",
-    dockerfile="Dockerfile",
-    contexte=".",
-):
+def construire_image(image=DOCKER_IMAGE, dockerfile="Dockerfile", contexte="."):
     run(["docker", "build", "-f", dockerfile, "-t", image, contexte], cwd=REPO_DIR)
 
 
 @task(name="Pousser l'image sur Docker Hub", task_run_name="Pousser {image}")
-def pousser_image(image="molka_jebali_4das_i9_mlops"):
+def pousser_image(image=DOCKER_IMAGE):
+    # prérequis : « docker login » déjà fait et DOCKERHUB_USER défini
     user = os.environ.get("DOCKERHUB_USER")
     if not user:
         raise RuntimeError("Définir DOCKERHUB_USER (nom d'utilisateur Docker Hub)")
-    cible = f"{user}/{image}:latest"
+    cible = f"{user}/{image}:{DOCKER_TAG}"
     run(["docker", "tag", image, cible])
     run(["docker", "push", cible])
 
 
 @task(name="Lancer le conteneur Docker", task_run_name="Lancer {nom}")
 def lancer_conteneur(
-    image="molka_jebali_4das_i9_mlops",
-    nom="api_hba1c",
-    ports="8000:8000",
-    volume=None,
-    env=None,
+    image=DOCKER_IMAGE, nom=DOCKER_CONTAINER, ports="8000:8000", volume=None, env=None
 ):
+    # supprime un éventuel ancien conteneur du même nom (sinon le nom est déjà pris)
     run(["docker", "rm", "-f", nom], tolerant=True)
-    cmd = ["docker", "run", "-d", "--name", nom, "--network", "mlops_net", "-p", ports]
+    cmd = ["docker", "run", "-d", "--name", nom, "--network", DOCKER_RESEAU, "-p", ports]
     if volume:
         cmd += ["-v", volume]
     if env:
@@ -179,7 +186,8 @@ def lancer_conteneur(
 
 
 @task(name="Créer le réseau Docker")
-def creer_reseau(nom="mlops_net"):
+def creer_reseau(nom=DOCKER_RESEAU):
+    # les conteneurs d'un même réseau se joignent par leur nom (ex. http://api_hba1c:8000)
     run(["docker", "network", "create", nom], tolerant=True)
 
 
@@ -245,33 +253,29 @@ def flow_mlflow():
 
 @flow(name="cd")
 def flow_cd():
-    construire_image("molka_jebali_4das_i9_mlops", "Atelier6/Dockerfile")
-    construire_image(
-        "molka_jebali_4das_i9_mlops_mlflow",
-        "Atelier6/Dockerfile.mlflow",
-        "Atelier6",
-    )
-    construire_image(
-        "molka_jebali_4das_i9_mlops_ui",
-        "Atelier6/Dockerfile.ui",
-        "Atelier6",
-    )
-    pousser_image("molka_jebali_4das_i9_mlops")
-    pousser_image("molka_jebali_4das_i9_mlops_mlflow")
-    pousser_image("molka_jebali_4das_i9_mlops_ui")
+    # partie CD : build, push et run dans un seul flow, pour l'API puis pour MLflow
+    construire_image(DOCKER_IMAGE, "Atelier6/Dockerfile")
+    construire_image(DOCKER_IMAGE_MLFLOW, "Atelier6/Dockerfile.mlflow", "Atelier6")
+    construire_image(DOCKER_IMAGE_UI, "Atelier6/Dockerfile.ui", "Atelier6")
+    pousser_image(DOCKER_IMAGE)
+    pousser_image(DOCKER_IMAGE_MLFLOW)
+    pousser_image(DOCKER_IMAGE_UI)
     creer_reseau()
-    lancer_conteneur("molka_jebali_4das_i9_mlops", "api_hba1c", "8000:8000")
+    # API : http://127.0.0.1:8000/docs
+    lancer_conteneur(DOCKER_IMAGE, DOCKER_CONTAINER, f"{API_PORT}:8000")
+    # MLflow : http://127.0.0.1:5000 ; le volume conserve métriques et modèles
     lancer_conteneur(
-        "molka_jebali_4das_i9_mlops_mlflow",
-        "mlflow_server",
-        "5000:5000",
+        DOCKER_IMAGE_MLFLOW,
+        DOCKER_CONTAINER_MLFLOW,
+        f"{MLFLOW_PORT}:5000",
         volume="mlflow_data:/mlflow",
     )
+    # Interface web : http://127.0.0.1:8501 ; elle appelle l'API par son nom de conteneur
     lancer_conteneur(
-        "molka_jebali_4das_i9_mlops_ui",
-        "interface_web",
-        "8501:8501",
-        env="API_URL=http://api_hba1c:8000/predict",
+        DOCKER_IMAGE_UI,
+        DOCKER_CONTAINER_UI,
+        f"{UI_PORT}:8501",
+        env=f"API_URL=http://{DOCKER_CONTAINER}:8000/predict",
     )
 
 
